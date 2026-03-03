@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Master - Trò chơi học tập Oxy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Thêm KaTeX để hiển thị công thức toán học chuyên nghiệp -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: white;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        .canvas-container {
+            position: relative;
+            background: #0f172a; 
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            border: 2px solid #334155;
+        }
+        canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .correct-glow {
+            animation: glow 0.5s ease-in-out;
+        }
+        @keyframes glow {
+            0% { box-shadow: 0 0 0px #22c55e; }
+            50% { box-shadow: 0 0 30px #22c55e; }
+            100% { box-shadow: 0 0 0px #22c55e; }
+        }
+        .shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .zoom-controls {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            z-index: 10;
+        }
+        .zoom-btn {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid #475569;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: bold;
+            transition: all 0.2s;
+            backdrop-filter: blur(4px);
+        }
+        .zoom-btn:hover {
+            background: #334155;
+            border-color: #64748b;
+        }
+        .zoom-btn:active {
+            transform: scale(0.9);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header & Stats -->
+    <div class="w-full max-w-4xl flex flex-wrap justify-between items-center mb-6 gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500">
+                VECTOR MASTER
+            </h1>
+            <p class="text-slate-400 text-sm italic">Xác định tọa độ vectơ trên hệ trục Oxy</p>
+        </div>
+        
+        <div class="flex gap-4">
+            <div class="bg-slate-800 px-4 py-2 rounded-lg border border-slate-700 text-center">
+                <p class="text-xs text-slate-400 uppercase">Thời gian</p>
+                <p id="timer" class="text-2xl font-mono font-bold text-yellow-400">60s</p>
+            </div>
+            <div class="bg-slate-800 px-4 py-2 rounded-lg border border-slate-700 text-center">
+                <p class="text-xs text-slate-400 uppercase">Điểm số</p>
+                <p id="score" class="text-2xl font-mono font-bold text-green-400">0</p>
+            </div>
+            <div id="level-badge" class="bg-blue-600 px-4 py-2 rounded-lg text-center flex items-center justify-center font-bold min-w-[100px]">
+                DỄ
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Game Area -->
+    <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Canvas Section -->
+        <div class="lg:col-span-2">
+            <div id="canvas-wrapper" class="canvas-container overflow-hidden">
+                <!-- Nút Thu phóng -->
+                <div class="zoom-controls">
+                    <button id="zoom-in" class="zoom-btn" title="Phóng to">+</button>
+                    <button id="zoom-out" class="zoom-btn" title="Thu nhỏ">-</button>
+                    <button id="zoom-reset" class="zoom-btn text-xs" title="Đặt lại">1x</button>
+                </div>
+                <canvas id="oxyCanvas"></canvas>
+            </div>
+            <div class="mt-4 flex gap-2">
+                <button id="btn-start" class="flex-1 bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold transition">▶ BẮT ĐẦU</button>
+                <button id="btn-new" class="flex-1 bg-blue-600 hover:bg-blue-500 py-3 rounded-xl font-bold transition opacity-50 cursor-not-allowed" disabled>🔁 VECTƠ MỚI</button>
+                <button id="btn-pause" class="bg-slate-700 hover:bg-slate-600 px-6 rounded-xl font-bold transition">⏸</button>
+            </div>
+        </div>
+
+        <!-- Controls Section -->
+        <div class="flex flex-col gap-4">
+            <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                <h3 class="text-lg font-semibold mb-4 text-cyan-300">Ghi nhớ:</h3>
+                <div class="bg-slate-900 p-4 rounded-lg mb-4 text-center">
+                    <div id="math-formula" class="text-xl py-2"></div>
+                </div>
+                <div class="space-y-3 text-sm text-slate-300">
+                    <p>🎯 Tên vectơ: <span id="math-rule" class="font-bold text-yellow-400"></span></p>
+                    <p class="italic text-xs text-slate-500 text-center">* Nhập tọa độ dưới dạng (x, y)</p>
+                </div>
+            </div>
+
+            <div id="input-area" class="bg-slate-800 p-6 rounded-2xl border border-slate-700 flex flex-col gap-4">
+                <label class="text-sm font-semibold uppercase tracking-wider text-slate-400">Nhập tọa độ của vectơ:</label>
+                <input type="text" id="answer-input" autocomplete="off" placeholder="(x, y)" 
+                    class="w-full bg-slate-900 border-2 border-slate-700 rounded-xl py-4 px-4 text-2xl text-center font-bold tracking-widest focus:border-cyan-500 focus:outline-none transition text-white"
+                    disabled>
+                <button id="btn-submit" class="w-full bg-cyan-600 hover:bg-cyan-500 py-4 rounded-xl font-bold text-lg transition opacity-50 cursor-not-allowed" disabled>
+                    XÁC NHẬN
+                </button>
+                <p id="feedback" class="text-center font-bold min-h-[1.5rem] text-lg"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instructions Overlay -->
+    <div id="overlay" class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-6">
+        <div class="bg-slate-800 max-w-lg w-full p-8 rounded-3xl border border-slate-700 text-center">
+            <h2 class="text-3xl font-bold text-cyan-400 mb-6">Hướng dẫn trò chơi</h2>
+            <div class="text-slate-300 mb-8 text-left space-y-4 text-base">
+                <p>1. Quan sát điểm cuối của vectơ $\vec{v}$ trên hệ tọa độ Oxy.</p>
+                <p>2. Dóng hàng theo lưới để tìm hoành độ ($x$) và tung độ ($y$).</p>
+                <p>3. Sử dụng các nút <b class="text-cyan-400">+ / -</b> để thu phóng nếu cần nhìn rõ hơn.</p>
+                <p>4. Nhập kết quả theo định dạng: <b class="text-yellow-400">(x, y)</b></p>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-2">
+                    <p>💡 <b>Ví dụ:</b> $x=3, y=-4 \rightarrow$ Nhập: <b>(3, -4)</b></p>
+                </div>
+            </div>
+            <button id="btn-ready" class="w-full bg-cyan-600 hover:bg-cyan-500 py-4 rounded-xl font-bold text-xl shadow-lg shadow-cyan-900/20 transition transform active:scale-95">BẮT ĐẦU NGAY!</button>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const canvas = document.getElementById('oxyCanvas');
+        const ctx = canvas.getContext('2d');
+        const timerEl = document.getElementById('timer');
+        const scoreEl = document.getElementById('score');
+        const levelBadge = document.getElementById('level-badge');
+        const feedbackEl = document.getElementById('feedback');
+        const answerInput = document.getElementById('answer-input');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnStart = document.getElementById('btn-start');
+        const btnNew = document.getElementById('btn-new');
+        const btnPause = document.getElementById('btn-pause');
+        const btnReady = document.getElementById('btn-ready');
+        const overlay = document.getElementById('overlay');
+        
+        // Zoom Elements
+        const btnZoomIn = document.getElementById('zoom-in');
+        const btnZoomOut = document.getElementById('zoom-out');
+        const btnZoomReset = document.getElementById('zoom-reset');
+
+        let score = 0;
+        let timeLeft = 60;
+        let isPlaying = false;
+        let currentVector = { x: 0, y: 0 };
+        let gameTimer = null;
+        let difficulty = "EASY";
+        
+        // Thu phóng: Số lượng đơn vị hiển thị từ tâm ra biên (mặc định là 6 đơn vị)
+        let zoomLevel = 6; 
+        const minZoom = 2; // Phóng to tối đa (chỉ thấy 2 đơn vị)
+        const maxZoom = 12; // Thu nhỏ tối đa (thấy 12 đơn vị)
+
+        /**
+         * Render math formulas with KaTeX
+         */
+        function renderMath() {
+            if (typeof katex !== 'undefined') {
+                katex.render("\\vec{v} = (x; y)", document.getElementById('math-formula'), { throwOnError: false });
+                katex.render("(x, y)", document.getElementById('math-rule'), { throwOnError: false });
+                
+                const overlayTexts = document.querySelectorAll('#overlay p');
+                overlayTexts.forEach(p => {
+                    const text = p.innerHTML;
+                    if (text.includes('$')) {
+                        p.innerHTML = text.replace(/\$(.*?)\$/g, (m, formula) => katex.renderToString(formula));
+                    }
+                });
+            }
+        }
+
+        /**
+         * Initialize Canvas
+         */
+        function initCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            if (!wrapper) return;
+            const size = wrapper.clientWidth;
+            canvas.width = size * 2;
+            canvas.height = size * 2;
+            canvas.style.width = size + 'px';
+            canvas.style.height = size + 'px';
+            drawFrame();
+            renderMath();
+        }
+
+        window.addEventListener('resize', initCanvas);
+        window.addEventListener('load', initCanvas);
+
+        function drawFrame() {
+            drawGrid();
+            if (currentVector.x !== 0 || currentVector.y !== 0) {
+                drawVector(currentVector.x, currentVector.y);
+            }
+        }
+
+        function drawGrid() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            
+            // Tính toán khoảng cách giữa các đơn vị dựa trên Zoom
+            const step = w / (zoomLevel * 2);
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Lưới phụ (Sub-grid) - 0.5 đơn vị
+            ctx.beginPath();
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            const subStep = step / 2;
+            const numLines = Math.ceil(w / subStep);
+            for (let i = -numLines; i <= numLines; i++) {
+                ctx.moveTo(cx + i * subStep, 0); ctx.lineTo(cx + i * subStep, h);
+                ctx.moveTo(0, cy + i * subStep); ctx.lineTo(w, cy + i * subStep);
+            }
+            ctx.stroke();
+
+            // 2. Lưới chính (Main Grid) - 1 đơn vị
+            ctx.beginPath();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            for (let i = -zoomLevel; i <= zoomLevel; i++) {
+                ctx.moveTo(cx + i * step, 0); ctx.lineTo(cx + i * step, h);
+                ctx.moveTo(0, cy + i * step); ctx.lineTo(w, cy + i * step);
+            }
+            ctx.stroke();
+
+            // 3. Trục tọa độ
+            ctx.beginPath();
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 4;
+            ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+            ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+            ctx.stroke();
+
+            // 4. Vạch chia & Số
+            ctx.font = '22px Inter';
+            ctx.fillStyle = '#cbd5e1';
+            ctx.textAlign = 'center';
+            
+            // Chỉ hiển thị số nguyên
+            for (let i = -Math.floor(zoomLevel); i <= Math.floor(zoomLevel); i++) {
+                if (i === 0) continue;
+                
+                // Trục X
+                ctx.beginPath();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 3;
+                ctx.moveTo(cx + i * step, cy - 8);
+                ctx.lineTo(cx + i * step, cy + 8);
+                ctx.stroke();
+                ctx.fillText(i, cx + i * step, cy + 35);
+                
+                // Trục Y
+                ctx.beginPath();
+                ctx.moveTo(cx - 8, cy - i * step);
+                ctx.lineTo(cx + 8, cy - i * step);
+                ctx.stroke();
+                ctx.textAlign = 'right';
+                ctx.fillText(i, cx - 18, cy - i * step + 8);
+                ctx.textAlign = 'center';
+            }
+
+            // Mũi tên trục
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 32px Inter';
+            // Arrow X
+            ctx.beginPath();
+            ctx.moveTo(w, cy); ctx.lineTo(w-20, cy-10); ctx.lineTo(w-20, cy+10); ctx.fill();
+            ctx.fillText('x', w - 40, cy + 60);
+            
+            // Arrow Y
+            ctx.beginPath();
+            ctx.moveTo(cx, 0); ctx.lineTo(cx-10, 20); ctx.lineTo(cx+10, 20); ctx.fill();
+            ctx.fillText('y', cx - 45, 45);
+            
+            ctx.font = 'bold 24px Inter';
+            ctx.fillText('O', cx - 25, cy + 30);
+        }
+
+        function drawVector(x, y, color = '#22d3ee') {
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const step = w / (zoomLevel * 2);
+
+            const targetX = cx + x * step;
+            const targetY = cy - y * step;
+
+            // Hiệu ứng phát sáng
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = color;
+            
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(targetX, targetY);
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
+
+            // Đầu mũi tên
+            const angle = Math.atan2(targetY - cy, targetX - cx);
+            const headLen = 30;
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            ctx.moveTo(targetX, targetY);
+            ctx.lineTo(targetX - headLen * Math.cos(angle - Math.PI / 7), targetY - headLen * Math.sin(angle - Math.PI / 7));
+            ctx.lineTo(targetX - headLen * Math.cos(angle + Math.PI / 7), targetY - headLen * Math.sin(angle + Math.PI / 7));
+            ctx.closePath();
+            ctx.fill();
+
+            // Đường dóng nét đứt
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(targetX, targetY);
+            ctx.lineTo(targetX, cy); 
+            ctx.moveTo(targetX, targetY);
+            ctx.lineTo(cx, targetY); 
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function generateVector() {
+            let x, y;
+            if (score < 5) {
+                difficulty = "DỄ";
+                levelBadge.className = "bg-green-600 px-4 py-2 rounded-lg text-center flex items-center justify-center font-bold min-w-[100px]";
+                x = Math.floor(Math.random() * 5) - 2;
+                y = Math.floor(Math.random() * 5) - 2;
+            } else if (score < 12) {
+                difficulty = "TRUNG BÌNH";
+                levelBadge.className = "bg-yellow-600 px-4 py-2 rounded-lg text-center flex items-center justify-center font-bold min-w-[100px]";
+                x = Math.floor(Math.random() * 11) - 5;
+                y = Math.floor(Math.random() * 11) - 5;
+            } else {
+                difficulty = "KHÓ";
+                levelBadge.className = "bg-red-600 px-4 py-2 rounded-lg text-center flex items-center justify-center font-bold min-w-[100px]";
+                x = (Math.floor(Math.random() * (zoomLevel*2*2 + 1)) - (zoomLevel*2)) / 2;
+                y = (Math.floor(Math.random() * (zoomLevel*2*2 + 1)) - (zoomLevel*2)) / 2;
+                
+                // Giới hạn tọa độ trong vùng nhìn thấy
+                x = Math.max(-zoomLevel + 0.5, Math.min(zoomLevel - 0.5, x));
+                y = Math.max(-zoomLevel + 0.5, Math.min(zoomLevel - 0.5, y));
+            }
+            if (x === 0 && y === 0) x = 1;
+            
+            levelBadge.innerText = difficulty;
+            currentVector = { x, y };
+            animateVectorDraw();
+            answerInput.value = "";
+            answerInput.focus();
+            feedbackEl.innerText = "";
+        }
+
+        function animateVectorDraw() {
+            let frame = 0;
+            const totalFrames = 15;
+            function step() {
+                if (frame <= totalFrames) {
+                    const ratio = frame / totalFrames;
+                    drawGrid();
+                    drawVector(currentVector.x * ratio, currentVector.y * ratio);
+                    frame++;
+                    requestAnimationFrame(step);
+                }
+            }
+            step();
+        }
+
+        function startGame() {
+            if (isPlaying) return;
+            isPlaying = true;
+            score = 0;
+            timeLeft = 60;
+            scoreEl.innerText = score;
+            timerEl.innerText = timeLeft + "s";
+            
+            btnStart.classList.add('opacity-50', 'cursor-not-allowed');
+            btnNew.classList.remove('opacity-50', 'cursor-not-allowed');
+            btnNew.disabled = false;
+            answerInput.disabled = false;
+            btnSubmit.disabled = false;
+            btnSubmit.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            generateVector();
+
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(() => {
+                timeLeft--;
+                timerEl.innerText = timeLeft + "s";
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            clearInterval(gameTimer);
+            setTimeout(() => {
+                alert(`Trò chơi kết thúc! Bạn xác định đúng ${score} tọa độ vectơ.`);
+                btnStart.classList.remove('opacity-50', 'cursor-not-allowed');
+                btnNew.classList.add('opacity-50', 'cursor-not-allowed');
+                btnNew.disabled = true;
+                answerInput.disabled = true;
+                btnSubmit.disabled = true;
+                btnSubmit.classList.add('opacity-50', 'cursor-not-allowed');
+            }, 100);
+        }
+
+        function checkAnswer() {
+            const raw = answerInput.value.trim().replace(/[()]/g, '').replace(/\s+/g, '').replace(';', ',');
+            const parts = raw.split(',');
+            
+            if (parts.length === 2) {
+                const userX = parseFloat(parts[0]);
+                const userY = parseFloat(parts[1]);
+                
+                if (userX === currentVector.x && userY === currentVector.y) {
+                    score++;
+                    scoreEl.innerText = score;
+                    feedbackEl.innerText = "✨ CHÍNH XÁC!";
+                    feedbackEl.className = "text-center font-bold text-green-400 text-lg";
+                    document.getElementById('input-area').classList.add('correct-glow');
+                    setTimeout(() => document.getElementById('input-area').classList.remove('correct-glow'), 500);
+                    setTimeout(generateVector, 600);
+                    return;
+                }
+            }
+            
+            feedbackEl.innerText = "❌ Sai rồi, hãy thử lại!";
+            feedbackEl.className = "text-center font-bold text-red-400 text-lg";
+            document.getElementById('input-area').classList.add('shake');
+            setTimeout(() => document.getElementById('input-area').classList.remove('shake'), 400);
+            answerInput.select();
+        }
+
+        // Zoom Logic
+        btnZoomIn.onclick = () => {
+            if (zoomLevel > minZoom) {
+                zoomLevel--;
+                drawFrame();
+            }
+        };
+        btnZoomOut.onclick = () => {
+            if (zoomLevel < maxZoom) {
+                zoomLevel++;
+                drawFrame();
+            }
+        };
+        btnZoomReset.onclick = () => {
+            zoomLevel = 6;
+            drawFrame();
+        };
+
+        btnReady.onclick = () => { overlay.style.display = 'none'; initCanvas(); };
+        btnStart.onclick = startGame;
+        btnNew.onclick = () => { if(isPlaying) generateVector(); };
+        btnSubmit.onclick = checkAnswer;
+        answerInput.onkeydown = (e) => { if (e.key === 'Enter') checkAnswer(); };
+        btnPause.onclick = () => { if (isPlaying) alert("Tạm dừng. Nhấn OK để tiếp tục."); };
+    </script>
+</body>
+</html>
